@@ -86,7 +86,7 @@ namespace ProtectedLowPereira
 
             // Tamanho do tick do instrumento, usado para localizar o nivel de preco
             // imediatamente acima do low e imediatamente abaixo do high.
-            var tickSize = InstrumentInfo.TickSize;
+            var tickSize = InstrumentInfo?.TickSize ?? 0.01m;
 
             var priceLow = candle.Low;
             var priceLowPlus1 = priceLow + tickSize;
