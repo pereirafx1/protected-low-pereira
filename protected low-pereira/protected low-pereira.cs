@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Drawing;
 using ATAS.Indicators;
 using OFT.Rendering.Context;
@@ -17,32 +16,32 @@ namespace ProtectedLowPereira
         #region Parametros configuraveis
 
         // Ratio minimo (bid(low+1)/bid(low) ou ask(high-1)/ask(high)) para validar o sinal.
-        [Parameter]
+        [OFT.Attributes.Parameter]
         public int MinRatio { get; set; } = 10;
 
         // Exige ask(low) == 0 para considerar um sinal de exaustao no low.
-        [Parameter]
+        [OFT.Attributes.Parameter]
         public bool CheckZeroOnLow { get; set; } = true;
 
         // Exige bid(high) == 0 para considerar um sinal de exaustao no high.
-        [Parameter]
+        [OFT.Attributes.Parameter]
         public bool CheckZeroOnHigh { get; set; } = true;
 
         // Se true, exige zero tambem no segundo nivel mais extremo
         // (ask(low+1) == 0 para o sinal de low; bid(high-1) == 0 para o sinal de high).
-        [Parameter]
+        [OFT.Attributes.Parameter]
         public bool ExtendedZeroCheck { get; set; } = false;
 
         // Cor do losango desenhado abaixo do low (sinal bearish exhaustion).
-        [Parameter]
+        [OFT.Attributes.Parameter]
         public Color DiamondColorLow { get; set; } = Color.DodgerBlue;
 
         // Cor do losango desenhado acima do high (sinal bullish exhaustion).
-        [Parameter]
+        [OFT.Attributes.Parameter]
         public Color DiamondColorHigh { get; set; } = Color.Red;
 
         // Mostra/oculta o valor numerico do ratio junto ao losango.
-        [Parameter]
+        [OFT.Attributes.Parameter]
         public bool ShowRatioLabel { get; set; } = true;
 
         #endregion
@@ -63,34 +62,26 @@ namespace ProtectedLowPereira
 
         #endregion
 
-        // Guarda, por cada candle fechada, os sinais detetados (low e/ou high).
-        private readonly Dictionary<int, SignalPair> _signals = new();
-
         public ProtectedLowPereira()
         {
             EnableCustomDrawing = true;
             SubscribeToDrawingEvents(DrawingLayouts.Final);
         }
 
-        // Quando o utilizador altera qualquer parametro nas definicoes do indicador,
-        // limpa os sinais ja calculados e forca o recalculo de todas as candles
-        // com os novos valores (sem isto, MinRatio/ExtendedZeroCheck etc. so seriam
-        // aplicados a candles novas, mantendo o comportamento antigo nas existentes).
-        protected override void OnSettingsChanged()
-        {
-            base.OnSettingsChanged();
-
-            _signals.Clear();
-            RecalculateValues();
-        }
-
         protected override void OnCalculate(int bar, decimal value)
         {
-            // Nao reavaliar a candle em formacao - so processar candles ja fechadas,
-            // garantindo que o indicador nao faz repaint.
+            // Nao ha series numericas a calcular - toda a deteccao de sinais e feita
+            // diretamente em OnRender (sempre com os valores atuais dos parametros),
+            // para que mudancas nas definicoes (MinRatio, ExtendedZeroCheck, etc.)
+            // se reflitam imediatamente, sem depender de cache nem de recalculo manual.
             if (bar >= CurrentBar)
                 return;
+        }
 
+        // Calcula, para uma candle fechada, os sinais de low/high (se existirem)
+        // usando sempre os valores atuais dos parametros configuraveis.
+        private SignalPair ComputeSignals(int bar)
+        {
             var candle = GetCandle(bar);
 
             // Tamanho do tick do instrumento, usado para localizar o nivel de preco
@@ -163,10 +154,7 @@ namespace ProtectedLowPereira
                 };
             }
 
-            if (pair.Low is not null || pair.High is not null)
-                _signals[bar] = pair;
-            else
-                _signals.Remove(bar);
+            return pair;
         }
 
         // Divisao segura entre dois valores de volume.
@@ -193,7 +181,9 @@ namespace ProtectedLowPereira
 
             for (int bar = 0; bar < CurrentBar; bar++)
             {
-                if (!_signals.TryGetValue(bar, out var pair))
+                var pair = ComputeSignals(bar);
+
+                if (pair.Low is null && pair.High is null)
                     continue;
 
                 var x = ChartInfo.GetXByBar(bar);
