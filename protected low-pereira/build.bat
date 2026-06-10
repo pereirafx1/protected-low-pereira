@@ -1,0 +1,14 @@
+@echo off
+echo Building protected low-pereira...
+dotnet build "protected low-pereira.csproj" -c Release
+if %ERRORLEVEL% NEQ 0 (
+    echo.
+    echo Build failed. Check errors above.
+    pause
+    exit /b 1
+)
+echo.
+echo Done. DLL is at: bin\Release\net10.0-windows\protected low-pereira.dll
+echo Copy it to your ATAS custom-indicators folder, then reload indicators in ATAS.
+echo.
+pause
