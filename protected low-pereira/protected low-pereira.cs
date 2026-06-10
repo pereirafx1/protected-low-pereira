@@ -72,6 +72,18 @@ namespace ProtectedLowPereira
             SubscribeToDrawingEvents(DrawingLayouts.Final);
         }
 
+        // Quando o utilizador altera qualquer parametro nas definicoes do indicador,
+        // limpa os sinais ja calculados e forca o recalculo de todas as candles
+        // com os novos valores (sem isto, MinRatio/ExtendedZeroCheck etc. so seriam
+        // aplicados a candles novas, mantendo o comportamento antigo nas existentes).
+        protected override void OnSettingsChanged()
+        {
+            base.OnSettingsChanged();
+
+            _signals.Clear();
+            RecalculateValues();
+        }
+
         protected override void OnCalculate(int bar, decimal value)
         {
             // Nao reavaliar a candle em formacao - so processar candles ja fechadas,
